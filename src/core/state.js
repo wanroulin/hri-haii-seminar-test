@@ -222,6 +222,9 @@ export class ExperimentSession {
 
   _persist() {
     this.sessionData.updatedAt = new Date().toISOString();
-    StorageService.saveSession(this.sessionData).catch(error => {\n      console.error("雲端儲存失敗：", error);\n      window.dispatchEvent(new CustomEvent("experiment-storage-error", { detail: error.message }));\n    });
+    StorageService.saveSession(this.sessionData).catch(error => {
+      console.error("雲端儲存失敗：", error);
+      window.dispatchEvent(new CustomEvent("experiment-storage-error", { detail: error.message }));
+    });
   }
 }
