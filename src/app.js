@@ -30,10 +30,12 @@ export class AppController {
         this.session = new ExperimentSession(existing);
       } else {
         if (existing?.isCompleted) StorageService.clearCredentials();
-        const assignment = await StorageService.allocateParticipant();
-        const sessionData = this._createInitialSession(assignment);
-        this.session = new ExperimentSession(sessionData);
-        await StorageService.saveSession(sessionData);
+        // Do not create a participant record until the person has agreed to participate.
+        this.session = new ExperimentSession(this._createInitialSession({
+          participantId: "待同意",
+          assignedTone: "-",
+          modeOrder: 1
+        }));
       }
       this._renderCurrentStage();
     } catch (error) {
@@ -76,7 +78,20 @@ export class AppController {
     this.appViewContainer.innerHTML = "";
     switch (stage) {
       case STAGES.CONSENT:
-        new ConsentView(this.session, () => { this.session.setStage(STAGES.TUTORIAL); this._renderCurrentStage(); }).render(this.appViewContainer); break;
+        new ConsentView(this.session, async () => {
+          try {
+            if (this.session.data.participantId === "待同意") {
+              const assignment = await StorageService.allocateParticipant();
+              this.session = new ExperimentSession(this._createInitialSession(assignment));
+            }
+            this.session.logEvent("CONSENT_CONFIRMED", { timestamp: new Date().toISOString() });
+            await StorageService.saveSession(this.session.data);
+            this.session.setStage(STAGES.TUTORIAL);
+            this._renderCurrentStage();
+          } catch (error) {
+            alert("無法建立實驗紀錄：" + error.message + "。請確認網路後再試一次。");
+          }
+        }).render(this.appViewContainer); break;
       case STAGES.TUTORIAL:
         new TutorialView(this.session, () => { this.session.setStage(STAGES.ROUND_1); this._renderCurrentStage(); }).render(this.appViewContainer); break;
       case STAGES.ROUND_1:
