@@ -17,8 +17,7 @@ export const EXPERIMENT_CONTENT = {
   consent: {
     title: "學術研究參與知情同意書",
     subtitle: "AI 訊息查驗系統之互動方式與溝通風格對使用者信任及自主感之影響研究",
-    institution: "人機互動與人機協作實驗室 (HRI/HAII Lab)",
-    pi: "研究主持人：學術研究團隊",
+    institution: "115-1 機器人與AI互動專題：理論與研究",
     purpose: `本研究旨在探討智慧型輔助科技在電子郵件安全查驗場景中，不同的「系統介入模式」與「溝通語氣」如何影響使用者的操作自主性、信任程度與互動感受。您的參與將有助於未來人機協作介面之優化與人本安全防護設計。`,
     duration: "預計進行時間約 15～20 分鐘",
     procedure: [
@@ -825,12 +824,6 @@ export const EXPERIMENT_CONTENT = {
       {
         title: "🔒 您的資料隱私與保護承諾",
         content: `您在本次實驗中的所有點擊行為、閱讀時間、判斷決策與量表作答，均已被去識別化儲存（僅以匿名編號紀錄）。研究團隊將嚴格遵守學術倫理規範，絕不將資料用於任何學術研究以外之用途。`
-      },
-      {
-        title: "📬 研究團隊聯繫方式",
-        content: `若您對本研究之研究目的、設計細節或個人權益有任何疑問，歡迎隨時與研究團隊聯繫：<br>
-        <strong>研究團隊信箱：</strong> hri-haii-study@academic-lab.edu.tw<br>
-        <strong>研究指導教授：</strong> 人機互動與人機協作實驗室主持人`
       }
     ],
     buttonText: "完成並結束實驗"
