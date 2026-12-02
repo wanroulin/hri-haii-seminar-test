@@ -1,6 +1,6 @@
 # 人機互動與人機協作實驗研究平台 (HRI / HAII Experiment Platform)
 
-本專案為專為學術使用者研究設計之**高控制度、可離線執行的人機互動實驗平台**。本實驗探討 AI 訊息查驗系統在電子郵件資安情境中，不同的**「介入方式」**與**「溝通口吻」**如何交互影響受試者的自主性、信任度與心理抗拒。
+本專案為學術使用者研究設計之人機互動實驗平台。正式收案時，受試者資料透過 Vercel API 集中儲存至 Supabase。本實驗探討 AI 訊息查驗系統在電子郵件資安情境中，不同的**「介入方式」**與**「溝通口吻」**如何交互影響受試者的自主性、信任度與心理抗拒。
 
 ---
 
@@ -46,13 +46,13 @@
 
 ## 2. 系統架構與檔案結構
 
-本平台採純原生前端標準（HTML5 + CSS3 + ES Modules），**零外部依賴、不呼叫任何真實 AI API、無需安裝第三方套件，可 100% 離線穩定執行**。
+前端採 HTML5 + CSS3 + ES Modules；實驗資料由 Vercel Serverless Functions 寫入 Supabase PostgreSQL。受試者瀏覽器僅保存續作憑證，不保存研究資料主檔。此架構需要網路連線，不能離線收案。
 
 ```text
 hri-haii-seminar-test/
 ├── index.html                   # 受試者實驗主要入口
 ├── admin.html                   # 研究者後台管理與數據儀表板
-├── server.js                    # 零依賴本機 HTTP 伺服器 (Node.js 原生模組)
+├── api/                         # Vercel Serverless API（受試者、管理員）\n├── supabase/schema.sql          # Supabase 資料表與安全分配函式\n├── server.js                    # 舊版靜態伺服器（不提供雲端 API）
 ├── package.json                 # 啟動腳本與專案資訊
 ├── README.md                    # 本研究指引文件與資料字典
 └── src/
@@ -102,9 +102,28 @@ python3 -m http.server 3000
 
 ---
 
+
+## 3.1 Supabase 與 Vercel 部署設定（正式收案前必做）
+
+1. 在 Supabase Dashboard 的 **SQL Editor** 執行 `supabase/schema.sql`，建立資料表、受試者流水號及原子分配函式。
+2. 在 Vercel 專案的 **Settings → Environment Variables** 設定：
+   - `SUPABASE_URL`：Supabase Project URL
+   - `SUPABASE_SERVICE_ROLE_KEY`：Supabase Secret／service_role key（僅限 Vercel Server 環境，絕不可放入前端或 GitHub）
+   - `ADMIN_PASSWORD`：研究者後台登入密碼，請使用長且不重複的密碼
+3. 至少選擇 Production；若要使用 Preview 測試，也需設定 Preview 環境變數。
+4. 重新部署 Vercel，讓環境變數生效。
+5. 以研究者身分開啟 `/admin`，確認可登入且資料列表可正常讀取。
+6. 以兩台不同裝置或不同瀏覽器視窗進行測試，確認編號不重複、組別／輪替分派正確，並確認其中一台的操作能在後台看到。
+
+**重要安全提醒：** Supabase 的 publishable key 不需要放在此架構的前端；所有資料存取由 Vercel API 使用伺服器端金鑰處理。請勿將 Secret／service_role key 貼到聊天、前端程式碼或 GitHub。
+
+本機開發請使用 `npm install` 後執行 `npm run dev`（Vercel CLI），並在 Vercel CLI 的本機環境設定中提供上述環境變數。單純執行舊版 `node server.js` 或 Python 靜態伺服器不會啟動 `/api/*` 函式。
+
+目前仍建議先以測試資料完成跨裝置、重新整理續作、網路中斷、管理員登入與 CSV／JSON 匯出測試，再開始正式收案。舊版 LocalStorage 中既有的資料不會自動遷移到 Supabase；請先用舊版後台匯出備份。
+
 ## 4. 網址參數配置指引（平衡組別與受試者）
 
-平台具備自動編號與組別平衡功能（依據現有儲存資料庫自動輪替）。若研究者需在實驗室現場**手動指定特定受試者編號、口吻組別或拉丁方順序**，可直接於網址加上查詢參數：
+正式收案時，受試者編號、口吻組別及拉丁方順序由伺服器自動分配，網址參數不再作為正式分組依據。
 
 | 參數名稱 | 可用數值 | 說明 | 範例 |
 | :--- | :--- | :--- | :--- |
