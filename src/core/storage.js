@@ -12,7 +12,7 @@ async function postParticipant(payload, keepalive = false) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     cache: "no-store",
-    keepalive
+    keepalive: keepalive && JSON.stringify(payload).length < 60000
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || "雲端資料服務暫時無法使用。");
@@ -52,6 +52,7 @@ export class StorageService {
         throw new Error("找不到此受試者的續作憑證，為保護研究資料已停止儲存。");
       }
       await postParticipant({ action: "save", participantId, token, session: snapshot }, true);
+      window.dispatchEvent(new Event("experiment-storage-saved"));
       return true;
     });
     saveQueue = task;
