@@ -4,6 +4,7 @@
  */
 const TOKEN_KEY = "haii_experiment_participant_token_v2";
 const PARTICIPANT_KEY = "haii_experiment_participant_id_v2";
+let saveQueue = Promise.resolve();
 
 async function postParticipant(payload, keepalive = false) {
   const response = await fetch("/api/participants", {
@@ -20,29 +21,19 @@ async function postParticipant(payload, keepalive = false) {
 
 export class StorageService {
   static getCredentials() {
-    return {
-      token: localStorage.getItem(TOKEN_KEY),
-      participantId: localStorage.getItem(PARTICIPANT_KEY)
-    };
+    return { token: localStorage.getItem(TOKEN_KEY), participantId: localStorage.getItem(PARTICIPANT_KEY) };
   }
 
   static async restoreSession() {
     const credentials = this.getCredentials();
     if (!credentials.token || !credentials.participantId) return null;
     try {
-      const result = await postParticipant({
-        action: "resume",
-        participantId: credentials.participantId,
-        token: credentials.token
-      });
+      const result = await postParticipant({ action: "resume", ...credentials });
       return result.session || null;
     } catch (error) {
-      // 網路或伺服器暫時故障時不可清除憑證，避免受試者無法續作。
-      if (error.message === "Session authorization failed.") {
-        this.clearCredentials();
-        return null;
-      }
-      throw error;
+      if (error.message === "Session authorization failed.") this.clearCredentials();
+      else throw error;
+      return null;
     }
   }
 
@@ -50,20 +41,21 @@ export class StorageService {
     const result = await postParticipant({ action: "allocate" });
     localStorage.setItem(TOKEN_KEY, result.token);
     localStorage.setItem(PARTICIPANT_KEY, result.participant_id);
-    return {
-      participantId: result.participant_id,
-      assignedTone: result.assigned_tone,
-      modeOrder: result.mode_order
-    };
+    return { participantId: result.participant_id, assignedTone: result.assigned_tone, modeOrder: result.mode_order };
   }
 
-  static async saveSession(sessionData) {
-    const { token, participantId } = this.getCredentials();
-    if (!token || participantId !== sessionData.participantId) {
-      throw new Error("找不到此受試者的續作憑證，為保護研究資料已停止儲存。");
-    }
-    await postParticipant({ action: "save", participantId, token, session: sessionData }, true);
-    return true;
+  static saveSession(sessionData) {
+    const snapshot = JSON.parse(JSON.stringify(sessionData));
+    const task = saveQueue.catch(() => {}).then(async () => {
+      const { token, participantId } = this.getCredentials();
+      if (!token || participantId !== snapshot.participantId) {
+        throw new Error("找不到此受試者的續作憑證，為保護研究資料已停止儲存。");
+      }
+      await postParticipant({ action: "save", participantId, token, session: snapshot }, true);
+      return true;
+    });
+    saveQueue = task;
+    return task;
   }
 
   static clearCredentials() {
