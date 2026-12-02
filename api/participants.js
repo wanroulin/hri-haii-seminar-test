@@ -24,10 +24,7 @@ export default async function handler(req, res) {
     if (action === "allocate") {
       const token = randomBytes(32).toString("hex");
       const { data, error } = await db.rpc("allocate_experiment_participant", {
-        p_token_hash: hashToken(token),
-        p_requested_id: req.body.requestedId || null,
-        p_requested_tone: req.body.requestedTone || null,
-        p_requested_mode_order: req.body.requestedModeOrder || null
+        p_token_hash: hashToken(token)
       });
       if (error) throw error;
       const assignment = data?.[0];
@@ -54,18 +51,29 @@ export default async function handler(req, res) {
       if (!participantId || !token || !session || session.participantId !== participantId) {
         return send(res, 400, { error: "Invalid session payload." });
       }
-      const { data, error } = await db
+      const { data: owner, error: lookupError } = await db
         .from("experiment_sessions")
-        .update({
-          session_data: session,
-          updated_at: new Date().toISOString()
-        })
+        .select("participant_id, assigned_tone, mode_order")
         .eq("participant_id", participantId)
         .eq("token_hash", hashToken(token))
-        .select("participant_id")
         .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!owner) return send(res, 401, { error: "Session authorization failed." });
+
+      // The database remains authoritative for the assigned experimental condition.
+      const safeSession = {
+        ...session,
+        participantId: owner.participant_id,
+        assignedTone: owner.assigned_tone,
+        modeOrder: owner.mode_order,
+        modeSequence: owner.mode_order === 1 ? [1, 2, 3] : owner.mode_order === 2 ? [2, 3, 1] : [3, 1, 2]
+      };
+      const { error } = await db
+        .from("experiment_sessions")
+        .update({ session_data: safeSession, updated_at: new Date().toISOString() })
+        .eq("participant_id", participantId)
+        .eq("token_hash", hashToken(token));
       if (error) throw error;
-      if (!data) return send(res, 401, { error: "Session authorization failed." });
       return send(res, 200, { ok: true });
     }
 
