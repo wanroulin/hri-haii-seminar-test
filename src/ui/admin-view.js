@@ -13,10 +13,14 @@
 
 import { ExporterService } from "../core/exporter.js";
 
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[char]));
+
 export class AdminView {
   constructor() {
     this.sessions = [];
-    this.adminPassword = sessionStorage.getItem("haii_admin_password") || "";
+    this.adminPassword = "";
   }
 
   async render(container) {
@@ -35,13 +39,11 @@ export class AdminView {
       });
       if (response.status === 401) {
         this.adminPassword = "";
-        sessionStorage.removeItem("haii_admin_password");
         this.container.innerHTML = "<p style='padding:32px'>密碼錯誤，請重新整理後再登入。</p>";
         return;
       }
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "無法載入資料");
-      sessionStorage.setItem("haii_admin_password", this.adminPassword);
       this.sessions = result.sessions || [];
       this._renderDashboard();
     } catch (error) {
@@ -419,8 +421,8 @@ export class AdminView {
         <ul class="timeline-list">
           ${(session.eventLogs || []).slice(0, 30).map(evt => `
             <li class="timeline-item">
-              <strong>${evt.timestamp.slice(11, 19)}</strong> [${evt.type}] 
-              <span style="color:#64748b;">${JSON.stringify(evt.metadata || {})}</span>
+              <strong>${escapeHtml(String(evt.timestamp || "").slice(11, 19))}</strong> [${escapeHtml(evt.type)}] 
+              <span style="color:#64748b;">${escapeHtml(JSON.stringify(evt.metadata || {}))}</span>
             </li>
           `).join("")}
         </ul>
