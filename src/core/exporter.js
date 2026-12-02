@@ -186,7 +186,7 @@ export class ExporterService {
       const getRoundSurveyData = (roundIndex) => {
         const round = s.rounds ? s.rounds[roundIndex] : null;
         const resp = round ? round.surveyResponses : null;
-        if (!resp) return ["", "", "", "", "", "", "", "", "", ""];
+        if (!resp) return ["", "", "", "", "", "", "", "", "", "", ""];
         
         const a1 = Number(resp.autonomy_1) || 0;
         const a2 = Number(resp.autonomy_2) || 0;
