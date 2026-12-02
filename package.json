@@ -15,5 +15,8 @@
     "user-study"
   ],
   "author": "Academic Research Team",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0"
+  }
 }
