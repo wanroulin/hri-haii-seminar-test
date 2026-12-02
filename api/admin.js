@@ -16,12 +16,19 @@ export default async function handler(req, res) {
   try {
     const db = getDb();
     if (req.method === "GET") {
-      const { data, error } = await db
-        .from("experiment_sessions")
-        .select("participant_id, assigned_tone, mode_order, session_data, created_at, updated_at")
-        .order("participant_number", { ascending: true });
-      if (error) throw error;
-      return send(res, 200, { sessions: (data || []).map(row => ({
+      const rows = [];
+      const pageSize = 1000;
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await db
+          .from("experiment_sessions")
+          .select("participant_id, assigned_tone, mode_order, session_data, created_at, updated_at")
+          .order("participant_number", { ascending: true })
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < pageSize) break;
+      }
+      return send(res, 200, { sessions: rows.map(row => ({
         ...row.session_data,
         participantId: row.participant_id,
         assignedTone: row.assigned_tone,
