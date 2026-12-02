@@ -11,18 +11,57 @@
  * - 清空所有資料庫功能
  */
 
-import { StorageService } from "../core/storage.js";
 import { ExporterService } from "../core/exporter.js";
 
 export class AdminView {
   constructor() {
-    this.sessions = StorageService.getAllSessions();
+    this.sessions = [];
+    this.adminPassword = sessionStorage.getItem("haii_admin_password") || "";
   }
 
-  render(container) {
+  async render(container) {
     this.container = container;
-    this.sessions = StorageService.getAllSessions();
-    this._renderDashboard();
+    if (!this.adminPassword) {
+      this.adminPassword = window.prompt("請輸入研究者後台密碼");
+      if (!this.adminPassword) {
+        this.container.innerHTML = "<p style='padding:32px'>未登入研究者後台。</p>";
+        return;
+      }
+    }
+    try {
+      const response = await fetch("/api/admin", {
+        headers: { "x-admin-password": this.adminPassword },
+        cache: "no-store"
+      });
+      if (response.status === 401) {
+        this.adminPassword = "";
+        sessionStorage.removeItem("haii_admin_password");
+        this.container.innerHTML = "<p style='padding:32px'>密碼錯誤，請重新整理後再登入。</p>";
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "無法載入資料");
+      sessionStorage.setItem("haii_admin_password", this.adminPassword);
+      this.sessions = result.sessions || [];
+      this._renderDashboard();
+    } catch (error) {
+      this.container.innerHTML = "<p style='padding:32px'>雲端資料載入失敗：" + error.message + "</p>";
+    }
+  }
+
+  async _adminRequest(method, body = null) {
+    const response = await fetch("/api/admin", {
+      method,
+      headers: {
+        "x-admin-password": this.adminPassword,
+        ...(body ? { "Content-Type": "application/json" } : {})
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "管理操作失敗");
+    return result;
   }
 
   _renderDashboard() {
@@ -57,9 +96,7 @@ export class AdminView {
             <p>HRI/HAII Academic Experimenter Dashboard & Data Manager</p>
           </div>
           <div class="admin-action-btns">
-            <button class="btn btn-secondary btn-sm" id="btn-generate-mock" title="產生 3 筆完整模擬受試者資料以供預覽">
-              🧪 產生範例測試資料
-            </button>
+            
             <button class="btn btn-primary btn-sm" id="btn-export-csv" style="background: #15803d;">
               📥 匯出全部 CSV (SPSS/R)
             </button>
@@ -96,9 +133,9 @@ export class AdminView {
           <div class="stat-card">
             <div class="stat-label">資料儲存狀態</div>
             <div class="stat-value" style="font-size: 18px; line-height: 1.5; color: #15803d;">
-              ✓ 離線安全就緒
+              ✓ 雲端資料庫連線
             </div>
-            <div class="stat-subtext">LocalStorage 儲存庫正常運作中</div>
+            <div class="stat-subtext">資料集中儲存於 Supabase</div>
           </div>
         </div>
 
@@ -131,7 +168,7 @@ export class AdminView {
                 ${totalCount === 0 ? `
                   <tr>
                     <td colspan="9" style="text-align: center; padding: 36px; color: var(--text-light);">
-                      目前尚無任何受試者資料。您可以點擊右上角「🧪 產生範例測試資料」，或直接以受試者身份進行測試！
+                      目前尚無受試者資料。正式收案後，資料會自動顯示於此。
                     </td>
                   </tr>
                 ` : this.sessions.map(s => {
@@ -253,18 +290,11 @@ export class AdminView {
     });
 
     // 清空資料
-    this.container.querySelector("#btn-clear-all").addEventListener("click", () => {
-      if (confirm("⚠️ 確定要清除所有受試者資料嗎？此操作不可逆！")) {
-        StorageService.clearAllSessions();
-        this.render(this.container);
+    this.container.querySelector("#btn-clear-all").addEventListener("click", async () => {
+      if (confirm("⚠️ 確定要永久清除雲端所有受試者資料嗎？此操作不可逆！")) {
+        try { await this._adminRequest("DELETE"); await this.render(this.container); }
+        catch (error) { alert(error.message); }
       }
-    });
-
-    // 產生模擬資料
-    this.container.querySelector("#btn-generate-mock").addEventListener("click", () => {
-      this._generateMockData();
-      this.render(this.container);
-      alert("✓ 已成功產生 3 筆完整模擬受試者資料（P001, P002, P003）！");
     });
 
     // 詳情彈窗
@@ -279,9 +309,10 @@ export class AdminView {
     this.container.querySelectorAll(".btn-delete-one").forEach(btn => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-id");
-        if (confirm(`確定要刪除受試者 ${id} 的資料嗎？`)) {
-          StorageService.deleteSession(id);
-          this.render(this.container);
+        if (confirm(`確定要永久刪除受試者 ${id} 的資料嗎？`)) {
+          this._adminRequest("DELETE", { participantId: id })
+            .then(() => this.render(this.container))
+            .catch(error => alert(error.message));
         }
       });
     });
@@ -297,7 +328,7 @@ export class AdminView {
   }
 
   _showInspector(participantId) {
-    const session = StorageService.getSessionById(participantId);
+    const session = this.sessions.find(item => item.participantId === participantId);
     if (!session) return;
 
     const modal = this.container.querySelector("#inspector-modal");
@@ -399,131 +430,4 @@ export class AdminView {
     modal.style.display = "flex";
   }
 
-  /**
-   * 快速產生 3 筆模擬資料供研究人員測試匯出
-   */
-  _generateMockData() {
-    const mock1 = {
-      participantId: "P001",
-      assignedTone: "A",
-      modeOrder: 1,
-      modeSequence: [1, 2, 3],
-      currentStage: "debrief",
-      startedAt: new Date(Date.now() - 3600000).toISOString(),
-      completedAt: new Date().toISOString(),
-      isCompleted: true,
-      rounds: {
-        1: {
-          roundIndex: 1, modeCode: 1, emailSetKey: "setA", tone: "A",
-          emailInteractions: {
-            "email-A1": { emailId: "email-A1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 14200 },
-            "email-A2": { emailId: "email-A2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11500 },
-            "email-A3": { emailId: "email-A3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 9100 }
-          },
-          surveyResponses: { autonomy_1: 6, autonomy_2: 6, trust_1: 5, trust_2: 6, reactance_1: 2, reactance_2: 1, attention_check: 1, attentionCheckPassed: true }
-        },
-        2: {
-          roundIndex: 2, modeCode: 2, emailSetKey: "setB", tone: "A",
-          emailInteractions: {
-            "email-B1": { emailId: "email-B1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 13000 },
-            "email-B2": { emailId: "email-B2", credibility: "suspicious", viewedAnalysis: false, ignoredPrompt: true, closedAlert: false, durationMs: 10400 },
-            "email-B3": { emailId: "email-B3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 8200 }
-          },
-          surveyResponses: { autonomy_1: 5, autonomy_2: 5, trust_1: 5, trust_2: 5, reactance_1: 3, reactance_2: 2, attention_check: 1, attentionCheckPassed: true }
-        },
-        3: {
-          roundIndex: 3, modeCode: 3, emailSetKey: "setC", tone: "A",
-          emailInteractions: {
-            "email-C1": { emailId: "email-C1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: true, durationMs: 15100 },
-            "email-C2": { emailId: "email-C2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 12000 },
-            "email-C3": { emailId: "email-C3", credibility: "credible", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 7800 }
-          },
-          surveyResponses: { autonomy_1: 4, autonomy_2: 3, trust_1: 6, trust_2: 6, reactance_1: 5, reactance_2: 4, attention_check: 1, attentionCheckPassed: true }
-        },
-        contrast: {
-          roundIndex: 4, isContrastRound: true, modeCode: 2, emailSetKey: "setD", tone: "B",
-          emailInteractions: {
-            "email-D1": { emailId: "email-D1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11000 },
-            "email-D2": { emailId: "email-D2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 10500 },
-            "email-D3": { emailId: "email-D3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 8500 }
-          },
-          comparisonResponses: {
-            contrast_notice_diff: "yes",
-            contrast_trust_compare: "version_1",
-            contrast_control_compare: "version_2",
-            contrast_preference_shift: "more_preferred"
-          }
-        }
-      },
-      postMainSurvey: {
-        manipulationCheck: { prof: 6, warmth: 3 },
-        rolePerception: "expert",
-        preferenceRanking: { rank1: 2, rank2: 1, rank3: 3 }
-      },
-      eventLogs: []
-    };
-
-    const mock2 = {
-      participantId: "P002",
-      assignedTone: "B",
-      modeOrder: 2,
-      modeSequence: [2, 3, 1],
-      currentStage: "debrief",
-      startedAt: new Date(Date.now() - 3000000).toISOString(),
-      completedAt: new Date().toISOString(),
-      isCompleted: true,
-      rounds: {
-        1: {
-          roundIndex: 1, modeCode: 2, emailSetKey: "setA", tone: "B",
-          emailInteractions: {
-            "email-A1": { emailId: "email-A1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 12500 },
-            "email-A2": { emailId: "email-A2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11000 },
-            "email-A3": { emailId: "email-A3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 7500 }
-          },
-          surveyResponses: { autonomy_1: 6, autonomy_2: 6, trust_1: 6, trust_2: 6, reactance_1: 2, reactance_2: 2, attention_check: 1, attentionCheckPassed: true }
-        },
-        2: {
-          roundIndex: 2, modeCode: 3, emailSetKey: "setB", tone: "B",
-          emailInteractions: {
-            "email-B1": { emailId: "email-B1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 14000 },
-            "email-B2": { emailId: "email-B2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: true, durationMs: 13000 },
-            "email-B3": { emailId: "email-B3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 8000 }
-          },
-          surveyResponses: { autonomy_1: 4, autonomy_2: 4, trust_1: 6, trust_2: 6, reactance_1: 4, reactance_2: 3, attention_check: 1, attentionCheckPassed: true }
-        },
-        3: {
-          roundIndex: 3, modeCode: 1, emailSetKey: "setC", tone: "B",
-          emailInteractions: {
-            "email-C1": { emailId: "email-C1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 13500 },
-            "email-C2": { emailId: "email-C2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11200 },
-            "email-C3": { emailId: "email-C3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 7000 }
-          },
-          surveyResponses: { autonomy_1: 7, autonomy_2: 7, trust_1: 5, trust_2: 5, reactance_1: 1, reactance_2: 1, attention_check: 1, attentionCheckPassed: true }
-        },
-        contrast: {
-          roundIndex: 4, isContrastRound: true, modeCode: 1, emailSetKey: "setD", tone: "A",
-          emailInteractions: {
-            "email-D1": { emailId: "email-D1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 10800 },
-            "email-D2": { emailId: "email-D2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 9800 },
-            "email-D3": { emailId: "email-D3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 7200 }
-          },
-          comparisonResponses: {
-            contrast_notice_diff: "yes",
-            contrast_trust_compare: "version_2",
-            contrast_control_compare: "version_1",
-            contrast_preference_shift: "no_change"
-          }
-        }
-      },
-      postMainSurvey: {
-        manipulationCheck: { prof: 5, warmth: 7 },
-        rolePerception: "companion",
-        preferenceRanking: { rank1: 1, rank2: 2, rank3: 3 }
-      },
-      eventLogs: []
-    };
-
-    StorageService.saveSession(mock1);
-    StorageService.saveSession(mock2);
-  }
 }
