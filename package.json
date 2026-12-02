@@ -4,7 +4,7 @@
   "description": "人機互動與人機協作實驗平台 (HRI/HAII Academic Experiment Platform)",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
+    "start": "vercel dev",
     "dev": "vercel dev"
   },
   "keywords": [
@@ -18,5 +18,8 @@
   "license": "MIT",
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0"
+  },
+  "devDependencies": {
+    "vercel": "^41.0.0"
   }
 }
