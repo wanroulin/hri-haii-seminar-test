@@ -50,7 +50,7 @@ export class ConsentView {
           <!-- 研究者參數除錯提示 (小字) -->
           <div style="margin-top: 16px; font-size: 11.5px; color: #94a3b8; display: flex; justify-content: space-between;">
             <span>受試者代號：<strong>${sessionData.participantId}</strong>（組別：${sessionData.assignedTone} 組，輪替序號：${sessionData.modeOrder}）</span>
-            <span>支援網址參數手動配置：?group=A&modeOrder=2</span>
+            <span>組別與實驗順序由系統自動分派</span>
           </div>
         </div>
 
