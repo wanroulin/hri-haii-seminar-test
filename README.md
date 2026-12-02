@@ -82,23 +82,13 @@ hri-haii-seminar-test/
 
 ## 3. 如何啟動與執行
 
-### 方法一：使用 Node.js 原生伺服器（推薦，支援 /admin 簡短路徑）
-在終端機進入專案目錄，執行：
+### 本機開發（需啟動 Vercel Functions）
+先安裝依賴並設定本機環境變數，再執行：
 ```bash
-npm start
-# 或直接執行:
-node server.js
+npm install
+npm run dev
 ```
-啟動後終端機將提示：
-- **受試者端：** `http://localhost:3000`
-- **研究者後台：** `http://localhost:3000/admin`（或點擊右上方「後台管理」）
-
-### 方法二：使用 Python 內建伺服器
-```bash
-python3 -m http.server 3000
-```
-- 受試者端：`http://localhost:3000/index.html`
-- 研究者後台：`http://localhost:3000/admin.html`
+請使用 Vercel CLI 支援的本機環境變數設定方式提供 `SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY` 與 `ADMIN_PASSWORD`。單純使用 `node server.js` 或 Python 靜態伺服器，只會提供靜態頁面，無法處理 `/api/*`，因此不能用來測試雲端儲存。
 
 ---
 
@@ -121,20 +111,9 @@ python3 -m http.server 3000
 
 目前仍建議先以測試資料完成跨裝置、重新整理續作、網路中斷、管理員登入與 CSV／JSON 匯出測試，再開始正式收案。舊版 LocalStorage 中既有的資料不會自動遷移到 Supabase；請先用舊版後台匯出備份。
 
-## 4. 網址參數配置指引（平衡組別與受試者）
+## 4. 受試者編號與實驗條件分派
 
-正式收案時，受試者編號、口吻組別及拉丁方順序由伺服器自動分配，網址參數不再作為正式分組依據。
-
-| 參數名稱 | 可用數值 | 說明 | 範例 |
-| :--- | :--- | :--- | :--- |
-| `id` | 字串（如 `P001`, `P012`） | 指定受試者編號。若未填則系統依序自動遞增產生。 | `?id=P005` |
-| `group` | `A` 或 `B` | 指定口吻組別。<br>• `A`: 專業—依據型<br>• `B`: 溫暖—關係型 | `?group=A` |
-| `modeOrder` | `1`, `2`, 或 `3` | 指定介入方式之拉丁方輪替順序。 | `?modeOrder=2` |
-
-### 組合使用範例：
-- `http://localhost:3000/?id=P001&group=A&modeOrder=1`
-- `http://localhost:3000/?id=P002&group=B&modeOrder=2`
-- `http://localhost:3000/?id=P003&group=A&modeOrder=3`
+正式收案時，系統會在受試者勾選同意後，透過資料庫原子分配流程建立唯一編號，並依目前 A/B 組人數平衡分派口吻；拉丁方順序則依流水號輪替。受試者無法透過網址參數自行指定 ID、組別或順序。研究者若需特殊測試條件，請使用獨立測試環境，不要在正式收案網址加入自訂參數。
 
 ---
 
@@ -154,7 +133,7 @@ python3 -m http.server 3000
   - 第 3 輪固定使用 **Set C**
   - 第 4 輪（對照輪）固定使用 **Set D**
 - **自動指派公式：**
-  若未以網址參數強制指定，系統依受試者流水號 $N$ 自動分派：
+  系統依受試者流水號 $N$ 自動分派：
   $$\text{modeOrder} = ((N - 1) \bmod 3) + 1$$
   $$\text{group} = (\text{目前庫存 A 組人數} \le \text{B 組人數}) \ ?\ \text{"A"} : \text{"B"}$$
 
