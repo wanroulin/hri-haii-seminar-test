@@ -43,7 +43,10 @@ export default async function handler(req, res) {
         .maybeSingle();
       if (error) throw error;
       if (!data) return send(res, 401, { error: "Session authorization failed." });
-      return send(res, 200, {\n        session: data.session_data?.participantId ? data.session_data : null,\n        assignment: { participantId: data.participant_id, assignedTone: data.assigned_tone, modeOrder: data.mode_order }\n      });
+      return send(res, 200, {
+        session: data.session_data?.participantId ? data.session_data : null,
+        assignment: { participantId: data.participant_id, assignedTone: data.assigned_tone, modeOrder: data.mode_order }
+      });
     }
 
     if (action === "save") {
