@@ -29,7 +29,7 @@ export class StorageService {
     if (!credentials.token || !credentials.participantId) return null;
     try {
       const result = await postParticipant({ action: "resume", ...credentials });
-      return result.session || null;
+      return result.session || (result.assignment ? { __allocated: true, ...result.assignment } : null);
     } catch (error) {
       if (error.message === "Session authorization failed.") this.clearCredentials();
       else throw error;
