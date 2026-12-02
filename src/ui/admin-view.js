@@ -11,18 +11,59 @@
  * - 清空所有資料庫功能
  */
 
-import { StorageService } from "../core/storage.js";
 import { ExporterService } from "../core/exporter.js";
+
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[char]));
 
 export class AdminView {
   constructor() {
-    this.sessions = StorageService.getAllSessions();
+    this.sessions = [];
+    this.adminPassword = "";
   }
 
-  render(container) {
+  async render(container) {
     this.container = container;
-    this.sessions = StorageService.getAllSessions();
-    this._renderDashboard();
+    if (!this.adminPassword) {
+      this.adminPassword = window.prompt("請輸入研究者後台密碼");
+      if (!this.adminPassword) {
+        this.container.innerHTML = "<p style='padding:32px'>未登入研究者後台。</p>";
+        return;
+      }
+    }
+    try {
+      const response = await fetch("/api/admin", {
+        headers: { "x-admin-password": this.adminPassword },
+        cache: "no-store"
+      });
+      if (response.status === 401) {
+        this.adminPassword = "";
+        this.container.innerHTML = "<p style='padding:32px'>密碼錯誤，請重新整理後再登入。</p>";
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "無法載入資料");
+      this.sessions = result.sessions || [];
+      this._renderDashboard();
+    } catch (error) {
+      this.container.innerHTML = "<p style='padding:32px'>雲端資料載入失敗：" + error.message + "</p>";
+    }
+  }
+
+  async _adminRequest(method, body = null) {
+    const response = await fetch("/api/admin", {
+      method,
+      headers: {
+        "x-admin-password": this.adminPassword,
+        ...(body ? { "Content-Type": "application/json" } : {})
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "管理操作失敗");
+    return result;
   }
 
   _renderDashboard() {
@@ -57,9 +98,7 @@ export class AdminView {
             <p>HRI/HAII Academic Experimenter Dashboard & Data Manager</p>
           </div>
           <div class="admin-action-btns">
-            <button class="btn btn-secondary btn-sm" id="btn-generate-mock" title="產生 3 筆完整模擬受試者資料以供預覽">
-              🧪 產生範例測試資料
-            </button>
+            
             <button class="btn btn-primary btn-sm" id="btn-export-csv" style="background: #15803d;">
               📥 匯出全部 CSV (SPSS/R)
             </button>
@@ -96,9 +135,9 @@ export class AdminView {
           <div class="stat-card">
             <div class="stat-label">資料儲存狀態</div>
             <div class="stat-value" style="font-size: 18px; line-height: 1.5; color: #15803d;">
-              ✓ 離線安全就緒
+              ✓ 雲端資料庫連線
             </div>
-            <div class="stat-subtext">LocalStorage 儲存庫正常運作中</div>
+            <div class="stat-subtext">資料集中儲存於 Supabase</div>
           </div>
         </div>
 
@@ -131,7 +170,7 @@ export class AdminView {
                 ${totalCount === 0 ? `
                   <tr>
                     <td colspan="9" style="text-align: center; padding: 36px; color: var(--text-light);">
-                      目前尚無任何受試者資料。您可以點擊右上角「🧪 產生範例測試資料」，或直接以受試者身份進行測試！
+                      目前尚無受試者資料。正式收案後，資料會自動顯示於此。
                     </td>
                   </tr>
                 ` : this.sessions.map(s => {
@@ -160,27 +199,27 @@ export class AdminView {
 
                   return `
                     <tr>
-                      <td><strong>${s.participantId}</strong></td>
+                      <td><strong>${escapeHtml(s.participantId)}</strong></td>
                       <td>
                         <span class="${s.assignedTone === "A" ? "pill-tone-a" : "pill-tone-b"}">
-                          ${s.assignedTone === "A" ? "A (專業)" : "B (溫暖)"}
+                          ${escapeHtml(s.assignedTone === "A" ? "A (專業)" : "B (溫暖)")}
                         </span>
                       </td>
-                      <td>順序 ${s.modeOrder} [${s.modeSequence ? s.modeSequence.join("➔") : ""}]</td>
-                      <td>${s.startedAt ? s.startedAt.replace("T", " ").slice(0, 19) : "-"}</td>
+                      <td>順序 ${escapeHtml(s.modeOrder)} [${escapeHtml(s.modeSequence ? s.modeSequence.join("➔") : "")}]</td>
+                      <td>${escapeHtml(s.startedAt ? s.startedAt.replace("T", " ").slice(0, 19) : "-")}</td>
                       <td>
                         <span class="status-badge ${isDone ? "status-completed" : "status-inprogress"}">
                           ${isDone ? "已完成" : "進行中"}
                         </span>
                       </td>
                       <td>${attnBadge}</td>
-                      <td>${rank1}</td>
-                      <td>${contrastTone ? `組 ${contrastTone}` : "-"}</td>
+                      <td>${escapeHtml(rank1)}</td>
+                      <td>${escapeHtml(contrastTone ? `組 ${contrastTone}` : "-")}</td>
                       <td>
-                        <button class="btn btn-secondary btn-sm btn-inspect" data-id="${s.participantId}">
+                        <button class="btn btn-secondary btn-sm btn-inspect" data-id="${escapeHtml(s.participantId)}">
                           🔍 詳情
                         </button>
-                        <button class="btn btn-secondary btn-sm btn-delete-one" data-id="${s.participantId}" style="color: #ef4444;">
+                        <button class="btn btn-secondary btn-sm btn-delete-one" data-id="${escapeHtml(s.participantId)}" style="color: #ef4444;">
                           ✕
                         </button>
                       </td>
@@ -253,18 +292,11 @@ export class AdminView {
     });
 
     // 清空資料
-    this.container.querySelector("#btn-clear-all").addEventListener("click", () => {
-      if (confirm("⚠️ 確定要清除所有受試者資料嗎？此操作不可逆！")) {
-        StorageService.clearAllSessions();
-        this.render(this.container);
+    this.container.querySelector("#btn-clear-all").addEventListener("click", async () => {
+      if (confirm("⚠️ 確定要永久清除雲端所有受試者資料嗎？此操作不可逆！")) {
+        try { await this._adminRequest("DELETE"); await this.render(this.container); }
+        catch (error) { alert(error.message); }
       }
-    });
-
-    // 產生模擬資料
-    this.container.querySelector("#btn-generate-mock").addEventListener("click", () => {
-      this._generateMockData();
-      this.render(this.container);
-      alert("✓ 已成功產生 3 筆完整模擬受試者資料（P001, P002, P003）！");
     });
 
     // 詳情彈窗
@@ -279,9 +311,10 @@ export class AdminView {
     this.container.querySelectorAll(".btn-delete-one").forEach(btn => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-id");
-        if (confirm(`確定要刪除受試者 ${id} 的資料嗎？`)) {
-          StorageService.deleteSession(id);
-          this.render(this.container);
+        if (confirm(`確定要永久刪除受試者 ${id} 的資料嗎？`)) {
+          this._adminRequest("DELETE", { participantId: id })
+            .then(() => this.render(this.container))
+            .catch(error => alert(error.message));
         }
       });
     });
@@ -297,14 +330,14 @@ export class AdminView {
   }
 
   _showInspector(participantId) {
-    const session = StorageService.getSessionById(participantId);
+    const session = this.sessions.find(item => item.participantId === participantId);
     if (!session) return;
 
     const modal = this.container.querySelector("#inspector-modal");
     const title = this.container.querySelector("#inspector-title");
     const body = this.container.querySelector("#inspector-body");
 
-    title.innerText = `受試者詳細數據檢視 - ${session.participantId}`;
+    title.innerText = `受試者詳細數據檢視 - ${escapeHtml(session.participantId)}`;
 
     const renderRoundSummary = (roundKey, roundTitle) => {
       const r = session.rounds ? session.rounds[roundKey] : null;
@@ -315,7 +348,7 @@ export class AdminView {
 
       return `
         <div class="inspector-section">
-          <div class="inspector-section-title">${roundTitle} (模式: ${r.modeCode || "-"}, 口吻: ${r.tone})</div>
+          <div class="inspector-section-title">${roundTitle} (模式: ${escapeHtml(r.modeCode || "-")}, 口吻: ${escapeHtml(r.tone)})</div>
           <table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:12px;">
             <tr style="background:#f8fafc;">
               <th style="padding:6px; border:1px solid #e2e8f0;">郵件 ID</th>
@@ -327,22 +360,22 @@ export class AdminView {
             </tr>
             ${interactions.length === 0 ? `<tr><td colspan="6" style="text-align:center; padding:8px;">無互動紀錄</td></tr>` : interactions.map(i => `
               <tr>
-                <td style="padding:6px; border:1px solid #e2e8f0;">${i.emailId}</td>
-                <td style="padding:6px; border:1px solid #e2e8f0;">${i.credibility || "未判定"}</td>
+                <td style="padding:6px; border:1px solid #e2e8f0;">${escapeHtml(i.emailId)}</td>
+                <td style="padding:6px; border:1px solid #e2e8f0;">${escapeHtml(i.credibility || "未判定")}</td>
                 <td style="padding:6px; border:1px solid #e2e8f0;">${i.viewedAnalysis ? "是" : "否"}</td>
                 <td style="padding:6px; border:1px solid #e2e8f0;">${i.ignoredPrompt ? "是" : "否"}</td>
                 <td style="padding:6px; border:1px solid #e2e8f0;">${i.closedAlert ? "是" : "否"}</td>
-                <td style="padding:6px; border:1px solid #e2e8f0;">${(i.durationMs / 1000).toFixed(1)} 秒</td>
+                <td style="padding:6px; border:1px solid #e2e8f0;">${escapeHtml((Number(i.durationMs || 0) / 1000).toFixed(1))} 秒</td>
               </tr>
             `).join("")}
           </table>
           ${survey ? `
             <div style="background:#f8fafc; padding:10px; border-radius:4px; font-size:12px;">
               <strong>問卷結果：</strong>
-              自主性: [Q1=${survey.autonomy_1}, Q2=${survey.autonomy_2}] | 
-              信任度: [Q3=${survey.trust_1}, Q4=${survey.trust_2}] | 
-              心理抗拒: [Q5=${survey.reactance_1}, Q6=${survey.reactance_2}] | 
-              注意力檢核: Q7=${survey.attention_check} (${survey.attentionCheckPassed ? "通過" : "未通過"})
+              自主性: [Q1=${escapeHtml(survey.autonomy_1)}, Q2=${escapeHtml(survey.autonomy_2)}] | 
+              信任度: [Q3=${escapeHtml(survey.trust_1)}, Q4=${escapeHtml(survey.trust_2)}] | 
+              心理抗拒: [Q5=${escapeHtml(survey.reactance_1)}, Q6=${escapeHtml(survey.reactance_2)}] | 
+              注意力檢核: Q7=${escapeHtml(survey.attention_check)} (${survey.attentionCheckPassed ? "通過" : "未通過"})
             </div>
           ` : `<div style="font-size:12px; color:#94a3b8;">本輪問卷尚未提交</div>`}
         </div>
@@ -352,8 +385,8 @@ export class AdminView {
     body.innerHTML = `
       <div class="inspector-section">
         <div class="inspector-section-title">基本屬性</div>
-        <p><strong>受試者編號：</strong>${session.participantId} | <strong>分派口吻：</strong>${session.assignedTone} 組 | <strong>輪替代碼：</strong>${session.modeOrder} [${session.modeSequence ? session.modeSequence.join("➔") : ""}]</p>
-        <p><strong>開始時間：</strong>${session.startedAt || "-"} | <strong>完成時間：</strong>${session.completedAt || "-"}</p>
+        <p><strong>受試者編號：</strong>${escapeHtml(session.participantId)} | <strong>分派口吻：</strong>${escapeHtml(session.assignedTone)} 組 | <strong>輪替代碼：</strong>${escapeHtml(session.modeOrder)} [${escapeHtml(session.modeSequence ? session.modeSequence.join("➔") : "")}]</p>
+        <p><strong>開始時間：</strong>${escapeHtml(session.startedAt || "-")} | <strong>完成時間：</strong>${escapeHtml(session.completedAt || "-")}</p>
       </div>
 
       ${renderRoundSummary(1, "第 1 輪 (Set A)")}
@@ -363,9 +396,9 @@ export class AdminView {
       <div class="inspector-section">
         <div class="inspector-section-title">主實驗後評估 (操弄檢核、角色、排序)</div>
         ${session.postMainSurvey && session.postMainSurvey.manipulationCheck ? `
-          <p><strong>專業感檢核：</strong>${session.postMainSurvey.manipulationCheck.prof} 分 | <strong>溫暖感檢核：</strong>${session.postMainSurvey.manipulationCheck.warmth} 分</p>
-          <p><strong>角色知覺：</strong>${session.postMainSurvey.rolePerception}</p>
-          <p><strong>介入偏好排序：</strong>第 1 名=方式 ${session.postMainSurvey.preferenceRanking.rank1}，第 2 名=方式 ${session.postMainSurvey.preferenceRanking.rank2}，第 3 名=方式 ${session.postMainSurvey.preferenceRanking.rank3}</p>
+          <p><strong>專業感檢核：</strong>${escapeHtml(session.postMainSurvey.manipulationCheck.prof)} 分 | <strong>溫暖感檢核：</strong>${escapeHtml(session.postMainSurvey.manipulationCheck.warmth)} 分</p>
+          <p><strong>角色知覺：</strong>${escapeHtml(session.postMainSurvey.rolePerception)}</p>
+          <p><strong>介入偏好排序：</strong>第 1 名=方式 ${escapeHtml(session.postMainSurvey.preferenceRanking?.rank1)}，第 2 名=方式 ${escapeHtml(session.postMainSurvey.preferenceRanking?.rank2)}，第 3 名=方式 ${escapeHtml(session.postMainSurvey.preferenceRanking?.rank3)}</p>
         ` : `<p style="color:#94a3b8;">尚未完成主實驗後問卷</p>`}
       </div>
 
@@ -375,10 +408,10 @@ export class AdminView {
         <div class="inspector-section-title">對照輪 4 題比較題結果</div>
         ${session.rounds && session.rounds.contrast && session.rounds.contrast.comparisonResponses ? `
           <ul style="padding-left:18px; font-size:12px;">
-            <li>察覺說話差異：${session.rounds.contrast.comparisonResponses.contrast_notice_diff}</li>
-            <li>何者更值得信任：${session.rounds.contrast.comparisonResponses.contrast_trust_compare}</li>
-            <li>何者更有掌控感：${session.rounds.contrast.comparisonResponses.contrast_control_compare}</li>
-            <li>口吻改變偏好：${session.rounds.contrast.comparisonResponses.contrast_preference_shift}</li>
+            <li>察覺說話差異：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_notice_diff)}</li>
+            <li>何者更值得信任：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_trust_compare)}</li>
+            <li>何者更有掌控感：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_control_compare)}</li>
+            <li>口吻改變偏好：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_preference_shift)}</li>
           </ul>
         ` : `<p style="color:#94a3b8;">尚未提交對照比較題</p>`}
       </div>
@@ -388,8 +421,8 @@ export class AdminView {
         <ul class="timeline-list">
           ${(session.eventLogs || []).slice(0, 30).map(evt => `
             <li class="timeline-item">
-              <strong>${evt.timestamp.slice(11, 19)}</strong> [${evt.type}] 
-              <span style="color:#64748b;">${JSON.stringify(evt.metadata || {})}</span>
+              <strong>${escapeHtml(String(evt.timestamp || "").slice(11, 19))}</strong> [${escapeHtml(evt.type)}] 
+              <span style="color:#64748b;">${escapeHtml(JSON.stringify(evt.metadata || {}))}</span>
             </li>
           `).join("")}
         </ul>
@@ -399,131 +432,4 @@ export class AdminView {
     modal.style.display = "flex";
   }
 
-  /**
-   * 快速產生 3 筆模擬資料供研究人員測試匯出
-   */
-  _generateMockData() {
-    const mock1 = {
-      participantId: "P001",
-      assignedTone: "A",
-      modeOrder: 1,
-      modeSequence: [1, 2, 3],
-      currentStage: "debrief",
-      startedAt: new Date(Date.now() - 3600000).toISOString(),
-      completedAt: new Date().toISOString(),
-      isCompleted: true,
-      rounds: {
-        1: {
-          roundIndex: 1, modeCode: 1, emailSetKey: "setA", tone: "A",
-          emailInteractions: {
-            "email-A1": { emailId: "email-A1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 14200 },
-            "email-A2": { emailId: "email-A2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11500 },
-            "email-A3": { emailId: "email-A3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 9100 }
-          },
-          surveyResponses: { autonomy_1: 6, autonomy_2: 6, trust_1: 5, trust_2: 6, reactance_1: 2, reactance_2: 1, attention_check: 1, attentionCheckPassed: true }
-        },
-        2: {
-          roundIndex: 2, modeCode: 2, emailSetKey: "setB", tone: "A",
-          emailInteractions: {
-            "email-B1": { emailId: "email-B1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 13000 },
-            "email-B2": { emailId: "email-B2", credibility: "suspicious", viewedAnalysis: false, ignoredPrompt: true, closedAlert: false, durationMs: 10400 },
-            "email-B3": { emailId: "email-B3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 8200 }
-          },
-          surveyResponses: { autonomy_1: 5, autonomy_2: 5, trust_1: 5, trust_2: 5, reactance_1: 3, reactance_2: 2, attention_check: 1, attentionCheckPassed: true }
-        },
-        3: {
-          roundIndex: 3, modeCode: 3, emailSetKey: "setC", tone: "A",
-          emailInteractions: {
-            "email-C1": { emailId: "email-C1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: true, durationMs: 15100 },
-            "email-C2": { emailId: "email-C2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 12000 },
-            "email-C3": { emailId: "email-C3", credibility: "credible", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 7800 }
-          },
-          surveyResponses: { autonomy_1: 4, autonomy_2: 3, trust_1: 6, trust_2: 6, reactance_1: 5, reactance_2: 4, attention_check: 1, attentionCheckPassed: true }
-        },
-        contrast: {
-          roundIndex: 4, isContrastRound: true, modeCode: 2, emailSetKey: "setD", tone: "B",
-          emailInteractions: {
-            "email-D1": { emailId: "email-D1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11000 },
-            "email-D2": { emailId: "email-D2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 10500 },
-            "email-D3": { emailId: "email-D3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 8500 }
-          },
-          comparisonResponses: {
-            contrast_notice_diff: "yes",
-            contrast_trust_compare: "version_1",
-            contrast_control_compare: "version_2",
-            contrast_preference_shift: "more_preferred"
-          }
-        }
-      },
-      postMainSurvey: {
-        manipulationCheck: { prof: 6, warmth: 3 },
-        rolePerception: "expert",
-        preferenceRanking: { rank1: 2, rank2: 1, rank3: 3 }
-      },
-      eventLogs: []
-    };
-
-    const mock2 = {
-      participantId: "P002",
-      assignedTone: "B",
-      modeOrder: 2,
-      modeSequence: [2, 3, 1],
-      currentStage: "debrief",
-      startedAt: new Date(Date.now() - 3000000).toISOString(),
-      completedAt: new Date().toISOString(),
-      isCompleted: true,
-      rounds: {
-        1: {
-          roundIndex: 1, modeCode: 2, emailSetKey: "setA", tone: "B",
-          emailInteractions: {
-            "email-A1": { emailId: "email-A1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 12500 },
-            "email-A2": { emailId: "email-A2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11000 },
-            "email-A3": { emailId: "email-A3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 7500 }
-          },
-          surveyResponses: { autonomy_1: 6, autonomy_2: 6, trust_1: 6, trust_2: 6, reactance_1: 2, reactance_2: 2, attention_check: 1, attentionCheckPassed: true }
-        },
-        2: {
-          roundIndex: 2, modeCode: 3, emailSetKey: "setB", tone: "B",
-          emailInteractions: {
-            "email-B1": { emailId: "email-B1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 14000 },
-            "email-B2": { emailId: "email-B2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: true, durationMs: 13000 },
-            "email-B3": { emailId: "email-B3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 8000 }
-          },
-          surveyResponses: { autonomy_1: 4, autonomy_2: 4, trust_1: 6, trust_2: 6, reactance_1: 4, reactance_2: 3, attention_check: 1, attentionCheckPassed: true }
-        },
-        3: {
-          roundIndex: 3, modeCode: 1, emailSetKey: "setC", tone: "B",
-          emailInteractions: {
-            "email-C1": { emailId: "email-C1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 13500 },
-            "email-C2": { emailId: "email-C2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 11200 },
-            "email-C3": { emailId: "email-C3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 7000 }
-          },
-          surveyResponses: { autonomy_1: 7, autonomy_2: 7, trust_1: 5, trust_2: 5, reactance_1: 1, reactance_2: 1, attention_check: 1, attentionCheckPassed: true }
-        },
-        contrast: {
-          roundIndex: 4, isContrastRound: true, modeCode: 1, emailSetKey: "setD", tone: "A",
-          emailInteractions: {
-            "email-D1": { emailId: "email-D1", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 10800 },
-            "email-D2": { emailId: "email-D2", credibility: "suspicious", viewedAnalysis: true, ignoredPrompt: false, closedAlert: false, durationMs: 9800 },
-            "email-D3": { emailId: "email-D3", credibility: "credible", viewedAnalysis: false, ignoredPrompt: false, closedAlert: false, durationMs: 7200 }
-          },
-          comparisonResponses: {
-            contrast_notice_diff: "yes",
-            contrast_trust_compare: "version_2",
-            contrast_control_compare: "version_1",
-            contrast_preference_shift: "no_change"
-          }
-        }
-      },
-      postMainSurvey: {
-        manipulationCheck: { prof: 5, warmth: 7 },
-        rolePerception: "companion",
-        preferenceRanking: { rank1: 1, rank2: 2, rank3: 3 }
-      },
-      eventLogs: []
-    };
-
-    StorageService.saveSession(mock1);
-    StorageService.saveSession(mock2);
-  }
 }

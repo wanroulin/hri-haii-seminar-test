@@ -35,121 +35,11 @@ export const STAGES = {
 };
 
 export class ExperimentSession {
-  constructor(initOptions = {}) {
-    this.sessionData = this._initializeSession(initOptions);
-  }
-
-  /**
-   * 初始化受試者資料（解析網址參數或自動輪替）
-   */
-  _initializeSession(options) {
-    const urlParams = new URLSearchParams(window.location.search);
-    const existingCurrent = StorageService.getCurrentSession();
-
-    // 如果指定 resume 或同一受試者重新整理，且未完成
-    if (options.resume && existingCurrent && !existingCurrent.isCompleted) {
-      return existingCurrent;
+  constructor(sessionData) {
+    if (!sessionData || !sessionData.participantId) {
+      throw new Error("建立實驗工作階段時缺少伺服器分配資料。");
     }
-
-    // 1. 決定 Participant ID
-    const participantId = (
-      urlParams.get("id") ||
-      options.id ||
-      StorageService.getNextParticipantId()
-    ).toUpperCase();
-
-    // 2. 決定組別 (A: 專業—依據型, B: 溫暖—關係型)
-    let assignedTone = urlParams.get("group") || options.group;
-    if (assignedTone) {
-      assignedTone = assignedTone.toUpperCase();
-      if (!["A", "B"].includes(assignedTone)) assignedTone = "A";
-    } else {
-      // 根據目前已存在資料平衡分派
-      const counts = StorageService.getGroupCounts();
-      assignedTone = counts.toneA <= counts.toneB ? "A" : "B";
-    }
-
-    // 3. 決定拉丁方輪替模式順序 (1, 2, 或 3)
-    let modeOrder = parseInt(urlParams.get("modeOrder") || options.modeOrder, 10);
-    if (![1, 2, 3].includes(modeOrder)) {
-      // 依受試者編號數字模除 3 進行平衡
-      const idMatch = participantId.match(/\d+/);
-      const idNum = idMatch ? parseInt(idMatch[0], 10) : 1;
-      modeOrder = ((idNum - 1) % 3) + 1;
-    }
-
-    const modeSequence = LATIN_SQUARE_ORDERS[modeOrder];
-
-    const newSession = {
-      participantId,
-      assignedTone,
-      modeOrder,
-      modeSequence, // e.g. [1, 2, 3]
-      currentStage: STAGES.CONSENT,
-      startedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      completedAt: null,
-      isCompleted: false,
-
-      // 各輪詳細資料記錄
-      rounds: {
-        1: {
-          roundIndex: 1,
-          modeCode: modeSequence[0],
-          emailSetKey: "setA",
-          tone: assignedTone,
-          emailInteractions: {}, // { emailId: { credibility, viewedAnalysis, ignoredPrompt, closedAlert, timeOpened, timeJudged, durationMs } }
-          surveyResponses: null, // { autonomy_1, trust_1, ..., attn_check_passed }
-          startedAt: null,
-          completedAt: null
-        },
-        2: {
-          roundIndex: 2,
-          modeCode: modeSequence[1],
-          emailSetKey: "setB",
-          tone: assignedTone,
-          emailInteractions: {},
-          surveyResponses: null,
-          startedAt: null,
-          completedAt: null
-        },
-        3: {
-          roundIndex: 3,
-          modeCode: modeSequence[2],
-          emailSetKey: "setC",
-          tone: assignedTone,
-          emailInteractions: {},
-          surveyResponses: null,
-          startedAt: null,
-          completedAt: null
-        },
-        contrast: {
-          roundIndex: 4,
-          isContrastRound: true,
-          modeCode: null, // 將從受試者偏好第 1 名動態帶入
-          emailSetKey: "setD",
-          tone: assignedTone === "A" ? "B" : "A", // 相反口吻
-          emailInteractions: {},
-          comparisonResponses: null, // 跨口吻 4 題比較問卷
-          startedAt: null,
-          completedAt: null
-        }
-      },
-
-      // 主實驗後問卷 (操弄檢核、角色知覺、偏好排序)
-      postMainSurvey: {
-        manipulationCheck: null, // { prof: 1-7, warmth: 1-7 }
-        rolePerception: null,    // "expert" | "assistant" | ...
-        preferenceRanking: null, // { rank1: modeCode, rank2: modeCode, rank3: modeCode }
-        completedAt: null
-      },
-
-      // 詳細事件稽核日誌
-      eventLogs: []
-    };
-
-    StorageService.saveSession(newSession);
-    return newSession;
+    this.sessionData = sessionData;
   }
 
   // 取得目前階段
@@ -332,6 +222,9 @@ export class ExperimentSession {
 
   _persist() {
     this.sessionData.updatedAt = new Date().toISOString();
-    StorageService.saveSession(this.sessionData);
+    StorageService.saveSession(this.sessionData).catch(error => {
+      console.error("雲端儲存失敗：", error);
+      window.dispatchEvent(new CustomEvent("experiment-storage-error", { detail: error.message }));
+    });
   }
 }
