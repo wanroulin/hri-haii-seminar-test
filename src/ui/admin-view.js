@@ -213,7 +213,7 @@ export class AdminView {
                         </span>
                       </td>
                       <td>${attnBadge}</td>
-                      <td>${rank1}</td>
+                      <td>${escapeHtml(rank1)}</td>
                       <td>${escapeHtml(contrastTone ? `組 ${contrastTone}` : "-")}</td>
                       <td>
                         <button class="btn btn-secondary btn-sm btn-inspect" data-id="${escapeHtml(s.participantId)}">
@@ -372,10 +372,10 @@ export class AdminView {
           ${survey ? `
             <div style="background:#f8fafc; padding:10px; border-radius:4px; font-size:12px;">
               <strong>問卷結果：</strong>
-              自主性: [Q1=${survey.autonomy_1}, Q2=${survey.autonomy_2}] | 
-              信任度: [Q3=${survey.trust_1}, Q4=${survey.trust_2}] | 
-              心理抗拒: [Q5=${survey.reactance_1}, Q6=${survey.reactance_2}] | 
-              注意力檢核: Q7=${survey.attention_check} (${survey.attentionCheckPassed ? "通過" : "未通過"})
+              自主性: [Q1=${escapeHtml(survey.autonomy_1)}, Q2=${escapeHtml(survey.autonomy_2)}] | 
+              信任度: [Q3=${escapeHtml(survey.trust_1)}, Q4=${escapeHtml(survey.trust_2)}] | 
+              心理抗拒: [Q5=${escapeHtml(survey.reactance_1)}, Q6=${escapeHtml(survey.reactance_2)}] | 
+              注意力檢核: Q7=${escapeHtml(survey.attention_check)} (${survey.attentionCheckPassed ? "通過" : "未通過"})
             </div>
           ` : `<div style="font-size:12px; color:#94a3b8;">本輪問卷尚未提交</div>`}
         </div>
