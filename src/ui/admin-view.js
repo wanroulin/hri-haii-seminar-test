@@ -199,14 +199,14 @@ export class AdminView {
 
                   return `
                     <tr>
-                      <td><strong>${s.participantId}</strong></td>
+                      <td><strong>${escapeHtml(s.participantId)}</strong></td>
                       <td>
                         <span class="${s.assignedTone === "A" ? "pill-tone-a" : "pill-tone-b"}">
-                          ${s.assignedTone === "A" ? "A (專業)" : "B (溫暖)"}
+                          ${escapeHtml(s.assignedTone === "A" ? "A (專業)" : "B (溫暖)")}
                         </span>
                       </td>
-                      <td>順序 ${s.modeOrder} [${s.modeSequence ? s.modeSequence.join("➔") : ""}]</td>
-                      <td>${s.startedAt ? s.startedAt.replace("T", " ").slice(0, 19) : "-"}</td>
+                      <td>順序 ${escapeHtml(s.modeOrder)} [${escapeHtml(s.modeSequence ? s.modeSequence.join("➔") : "")}]</td>
+                      <td>${escapeHtml(s.startedAt ? s.startedAt.replace("T", " ").slice(0, 19) : "-")}</td>
                       <td>
                         <span class="status-badge ${isDone ? "status-completed" : "status-inprogress"}">
                           ${isDone ? "已完成" : "進行中"}
@@ -214,12 +214,12 @@ export class AdminView {
                       </td>
                       <td>${attnBadge}</td>
                       <td>${rank1}</td>
-                      <td>${contrastTone ? `組 ${contrastTone}` : "-"}</td>
+                      <td>${escapeHtml(contrastTone ? `組 ${contrastTone}` : "-")}</td>
                       <td>
-                        <button class="btn btn-secondary btn-sm btn-inspect" data-id="${s.participantId}">
+                        <button class="btn btn-secondary btn-sm btn-inspect" data-id="${escapeHtml(s.participantId)}">
                           🔍 詳情
                         </button>
-                        <button class="btn btn-secondary btn-sm btn-delete-one" data-id="${s.participantId}" style="color: #ef4444;">
+                        <button class="btn btn-secondary btn-sm btn-delete-one" data-id="${escapeHtml(s.participantId)}" style="color: #ef4444;">
                           ✕
                         </button>
                       </td>
@@ -337,7 +337,7 @@ export class AdminView {
     const title = this.container.querySelector("#inspector-title");
     const body = this.container.querySelector("#inspector-body");
 
-    title.innerText = `受試者詳細數據檢視 - ${session.participantId}`;
+    title.innerText = `受試者詳細數據檢視 - ${escapeHtml(session.participantId)}`;
 
     const renderRoundSummary = (roundKey, roundTitle) => {
       const r = session.rounds ? session.rounds[roundKey] : null;
@@ -348,7 +348,7 @@ export class AdminView {
 
       return `
         <div class="inspector-section">
-          <div class="inspector-section-title">${roundTitle} (模式: ${r.modeCode || "-"}, 口吻: ${r.tone})</div>
+          <div class="inspector-section-title">${roundTitle} (模式: ${escapeHtml(r.modeCode || "-")}, 口吻: ${escapeHtml(r.tone)})</div>
           <table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:12px;">
             <tr style="background:#f8fafc;">
               <th style="padding:6px; border:1px solid #e2e8f0;">郵件 ID</th>
@@ -360,12 +360,12 @@ export class AdminView {
             </tr>
             ${interactions.length === 0 ? `<tr><td colspan="6" style="text-align:center; padding:8px;">無互動紀錄</td></tr>` : interactions.map(i => `
               <tr>
-                <td style="padding:6px; border:1px solid #e2e8f0;">${i.emailId}</td>
-                <td style="padding:6px; border:1px solid #e2e8f0;">${i.credibility || "未判定"}</td>
+                <td style="padding:6px; border:1px solid #e2e8f0;">${escapeHtml(i.emailId)}</td>
+                <td style="padding:6px; border:1px solid #e2e8f0;">${escapeHtml(i.credibility || "未判定")}</td>
                 <td style="padding:6px; border:1px solid #e2e8f0;">${i.viewedAnalysis ? "是" : "否"}</td>
                 <td style="padding:6px; border:1px solid #e2e8f0;">${i.ignoredPrompt ? "是" : "否"}</td>
                 <td style="padding:6px; border:1px solid #e2e8f0;">${i.closedAlert ? "是" : "否"}</td>
-                <td style="padding:6px; border:1px solid #e2e8f0;">${(i.durationMs / 1000).toFixed(1)} 秒</td>
+                <td style="padding:6px; border:1px solid #e2e8f0;">${escapeHtml((Number(i.durationMs || 0) / 1000).toFixed(1))} 秒</td>
               </tr>
             `).join("")}
           </table>
@@ -385,8 +385,8 @@ export class AdminView {
     body.innerHTML = `
       <div class="inspector-section">
         <div class="inspector-section-title">基本屬性</div>
-        <p><strong>受試者編號：</strong>${session.participantId} | <strong>分派口吻：</strong>${session.assignedTone} 組 | <strong>輪替代碼：</strong>${session.modeOrder} [${session.modeSequence ? session.modeSequence.join("➔") : ""}]</p>
-        <p><strong>開始時間：</strong>${session.startedAt || "-"} | <strong>完成時間：</strong>${session.completedAt || "-"}</p>
+        <p><strong>受試者編號：</strong>${escapeHtml(session.participantId)} | <strong>分派口吻：</strong>${escapeHtml(session.assignedTone)} 組 | <strong>輪替代碼：</strong>${escapeHtml(session.modeOrder)} [${escapeHtml(session.modeSequence ? session.modeSequence.join("➔") : "")}]</p>
+        <p><strong>開始時間：</strong>${escapeHtml(session.startedAt || "-")} | <strong>完成時間：</strong>${escapeHtml(session.completedAt || "-")}</p>
       </div>
 
       ${renderRoundSummary(1, "第 1 輪 (Set A)")}
@@ -396,9 +396,9 @@ export class AdminView {
       <div class="inspector-section">
         <div class="inspector-section-title">主實驗後評估 (操弄檢核、角色、排序)</div>
         ${session.postMainSurvey && session.postMainSurvey.manipulationCheck ? `
-          <p><strong>專業感檢核：</strong>${session.postMainSurvey.manipulationCheck.prof} 分 | <strong>溫暖感檢核：</strong>${session.postMainSurvey.manipulationCheck.warmth} 分</p>
-          <p><strong>角色知覺：</strong>${session.postMainSurvey.rolePerception}</p>
-          <p><strong>介入偏好排序：</strong>第 1 名=方式 ${session.postMainSurvey.preferenceRanking.rank1}，第 2 名=方式 ${session.postMainSurvey.preferenceRanking.rank2}，第 3 名=方式 ${session.postMainSurvey.preferenceRanking.rank3}</p>
+          <p><strong>專業感檢核：</strong>${escapeHtml(session.postMainSurvey.manipulationCheck.prof)} 分 | <strong>溫暖感檢核：</strong>${escapeHtml(session.postMainSurvey.manipulationCheck.warmth)} 分</p>
+          <p><strong>角色知覺：</strong>${escapeHtml(session.postMainSurvey.rolePerception)}</p>
+          <p><strong>介入偏好排序：</strong>第 1 名=方式 ${escapeHtml(session.postMainSurvey.preferenceRanking?.rank1)}，第 2 名=方式 ${escapeHtml(session.postMainSurvey.preferenceRanking?.rank2)}，第 3 名=方式 ${escapeHtml(session.postMainSurvey.preferenceRanking?.rank3)}</p>
         ` : `<p style="color:#94a3b8;">尚未完成主實驗後問卷</p>`}
       </div>
 
@@ -408,10 +408,10 @@ export class AdminView {
         <div class="inspector-section-title">對照輪 4 題比較題結果</div>
         ${session.rounds && session.rounds.contrast && session.rounds.contrast.comparisonResponses ? `
           <ul style="padding-left:18px; font-size:12px;">
-            <li>察覺說話差異：${session.rounds.contrast.comparisonResponses.contrast_notice_diff}</li>
-            <li>何者更值得信任：${session.rounds.contrast.comparisonResponses.contrast_trust_compare}</li>
-            <li>何者更有掌控感：${session.rounds.contrast.comparisonResponses.contrast_control_compare}</li>
-            <li>口吻改變偏好：${session.rounds.contrast.comparisonResponses.contrast_preference_shift}</li>
+            <li>察覺說話差異：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_notice_diff)}</li>
+            <li>何者更值得信任：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_trust_compare)}</li>
+            <li>何者更有掌控感：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_control_compare)}</li>
+            <li>口吻改變偏好：${escapeHtml(session.rounds.contrast.comparisonResponses.contrast_preference_shift)}</li>
           </ul>
         ` : `<p style="color:#94a3b8;">尚未提交對照比較題</p>`}
       </div>
