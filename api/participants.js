@@ -35,6 +35,20 @@ export default async function handler(req, res) {
       return send(res, 201, { ...assignment, token });
     }
 
+
+    if (action === "resume") {
+      const { participantId, token } = req.body || {};
+      if (!participantId || !token) return send(res, 400, { error: "Missing participant credentials." });
+      const { data, error } = await db.from("experiment_sessions")
+        .select("session_data")
+        .eq("participant_id", participantId)
+        .eq("token_hash", hashToken(token))
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return send(res, 401, { error: "Session authorization failed." });
+      return send(res, 200, { session: data.session_data });
+    }
+
     if (action === "save") {
       const { participantId, token, session } = req.body || {};
       if (!participantId || !token || !session || session.participantId !== participantId) {
