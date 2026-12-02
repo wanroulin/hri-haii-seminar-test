@@ -71,10 +71,6 @@ export class ConsentView {
     });
 
     submitBtn.addEventListener("click", () => {
-      this.session.logEvent("CONSENT_CONFIRMED", {
-        participantId: sessionData.participantId,
-        timestamp: new Date().toISOString()
-      });
       if (this.onConsentConfirmed) {
         this.onConsentConfirmed();
       }
