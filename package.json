@@ -1,0 +1,19 @@
+{
+  "name": "hri-haii-seminar-test",
+  "version": "1.0.0",
+  "description": "人機互動與人機協作實驗平台 (HRI/HAII Academic Experiment Platform)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "hri",
+    "haii",
+    "academic-experiment",
+    "ai-interaction",
+    "user-study"
+  ],
+  "author": "Academic Research Team",
+  "license": "MIT"
+}

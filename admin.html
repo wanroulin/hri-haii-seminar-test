@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>研究者後台與數據儀表板 | HRI/HAII Study Admin</title>
+
+  <!-- 全域與後台專用樣式庫 -->
+  <link rel="stylesheet" href="src/styles/main.css">
+  <link rel="stylesheet" href="src/styles/admin.css">
+</head>
+<body class="admin-body">
+
+  <!-- 頂部全域導航列 -->
+  <header class="app-header">
+    <div class="app-title-area">
+      <div class="app-logo" style="background: #15803d; color: #fff;">📊</div>
+      <div>
+        <div class="app-title">研究者後台與數據管理系統</div>
+        <div class="app-subtitle">HRI/HAII Academic Experiment Control Panel</div>
+      </div>
+    </div>
+    
+    <div class="app-status-bar">
+      <a href="/" class="admin-link-btn" style="background: #e0f2fe; color: #0284c7; font-weight: bold;">
+        ➔ 前往受試者端
+      </a>
+    </div>
+  </header>
+
+  <!-- 後台主容器 -->
+  <div id="admin-main-container">
+    <!-- 由 admin-view.js 動態渲染 -->
+  </div>
+
+  <script type="module">
+    import { AdminView } from "./src/ui/admin-view.js";
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const container = document.getElementById("admin-main-container");
+      const adminView = new AdminView();
+      adminView.render(container);
+    });
+  </script>
+</body>
+</html>

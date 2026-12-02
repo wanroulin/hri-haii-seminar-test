@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>人機互動學術實驗研究平台 | HRI & HAII Study</title>
+  
+  <!-- 全域樣式庫 -->
+  <link rel="stylesheet" href="src/styles/main.css">
+  <link rel="stylesheet" href="src/styles/email-client.css">
+  <link rel="stylesheet" href="src/styles/ai-intervention.css">
+  <link rel="stylesheet" href="src/styles/survey.css">
+</head>
+<body>
+
+  <!-- 頂部全域導航列 -->
+  <header class="app-header">
+    <div class="app-title-area">
+      <div class="app-logo">AI</div>
+      <div>
+        <div class="app-title">人機互動與協作實驗研究平台</div>
+        <div class="app-subtitle">電子郵件安全查驗系統使用者研究 (HRI/HAII Study)</div>
+      </div>
+    </div>
+    
+    <div class="app-status-bar">
+      <span class="participant-pill" id="participant-badge-text">受試者載入中...</span>
+      <a href="/admin" class="admin-link-btn" title="切換至研究者後台">後台管理</a>
+    </div>
+  </header>
+
+  <!-- 實驗階段進度指示列 -->
+  <nav class="stage-progress-container" id="stage-progress-bar">
+    <!-- 由 app.js 動態渲染 -->
+  </nav>
+
+  <!-- 實驗主畫面容器 -->
+  <main class="main-content-view" id="app-main-view">
+    <!-- 依實驗階段動態注入畫面 (Consent, Tutorial, Emails, Survey, Debrief) -->
+  </main>
+
+  <!-- 頁尾宣告 -->
+  <footer class="app-footer">
+    <div>人機互動與人機協作實驗室 (HRI/HAII Lab) &copy; 2026. 僅供學術研究使用。</div>
+    <div>若遇到技術問題請洽主試人員 | 離線本機儲存已就緒</div>
+  </footer>
+
+  <!-- 應用程式進入點 (ES Module) -->
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
