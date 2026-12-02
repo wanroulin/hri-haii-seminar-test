@@ -71,12 +71,15 @@ export default async function handler(req, res) {
         modeOrder: owner.mode_order,
         modeSequence: owner.mode_order === 1 ? [1, 2, 3] : owner.mode_order === 2 ? [2, 3, 1] : [3, 1, 2]
       };
-      const { error } = await db
+      const { data: saved, error } = await db
         .from("experiment_sessions")
         .update({ session_data: safeSession, updated_at: new Date().toISOString() })
         .eq("participant_id", participantId)
-        .eq("token_hash", hashToken(token));
+        .eq("token_hash", hashToken(token))
+        .select("participant_id")
+        .maybeSingle();
       if (error) throw error;
+      if (!saved) return send(res, 401, { error: "Session authorization failed." });
       return send(res, 200, { ok: true });
     }
 
