@@ -32,15 +32,15 @@ declare
   v_b bigint;
 begin
   perform pg_advisory_xact_lock(7219042026);
-  select count(*) filter (where assigned_tone='A'),
-         count(*) filter (where assigned_tone='B')
-    into v_a, v_b from public.experiment_sessions;
+  select count(*) filter (where s.assigned_tone='A'),
+         count(*) filter (where s.assigned_tone='B')
+    into v_a, v_b from public.experiment_sessions s;
 
   if p_requested_id is not null and btrim(p_requested_id) <> '' then
     if upper(p_requested_id) !~ '^P[0-9]+$' then raise exception 'Invalid participant ID'; end if;
     v_id := upper(p_requested_id);
     v_number := substring(v_id from 2)::bigint;
-    if exists(select 1 from public.experiment_sessions where participant_id=v_id) then raise exception 'Participant ID already exists'; end if;
+    if exists(select 1 from public.experiment_sessions s where s.participant_id=v_id) then raise exception 'Participant ID already exists'; end if;
     perform setval('public.participant_number_seq', greatest(v_number, nextval('public.participant_number_seq')), true);
   else
     v_number := nextval('public.participant_number_seq');
