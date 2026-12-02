@@ -26,7 +26,9 @@ export class AppController {
     try {
       this._showMessage("正在安全載入實驗資料…");
       const existing = await StorageService.restoreSession();
-      if (existing && !existing.isCompleted) {
+      if (existing && existing.__allocated) {
+        this.session = new ExperimentSession(this._createInitialSession(existing));
+      } else if (existing && !existing.isCompleted) {
         this.session = new ExperimentSession(existing);
       } else {
         if (existing?.isCompleted) StorageService.clearCredentials();
