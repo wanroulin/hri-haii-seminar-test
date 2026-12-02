@@ -19,6 +19,10 @@ export class AppController {
   }
 
   async init() {
+    window.addEventListener("experiment-storage-error", event => {
+      const message = event.detail || "雲端儲存失敗";
+      this._showMessage(`資料同步發生問題：${message}。請先不要關閉頁面，確認網路後重新整理；若仍無法恢復，請聯絡研究人員。`);
+    });
     try {
       this._showMessage("正在安全載入實驗資料…");
       const existing = await StorageService.restoreSession();
